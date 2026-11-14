@@ -1,0 +1,82 @@
+
+/* CONTENEDOR PRINCIPAL */
+.cierre-contenido {
+    padding: 30px;
+    margin-left: 250px;
+}
+
+/* ENCABEZADO */
+.encabezado-cierre {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-bottom: 25px;
+}
+
+/* PANELES */
+.panel-cierre {
+    background: #fff;
+    border-radius: 15px;
+    padding: 25px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.06);
+}
+
+/* TÍTULOS */
+.titulo-seccion {
+    color: #172554;
+    font-weight: 700;
+    margin-bottom: 18px;
+}
+
+/* DATOS FINANCIEROS */
+.dato-financiero {
+    height: 100%;
+    padding: 17px;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+}
+
+.dato-financiero small {
+    display: block;
+    color: #64748b;
+    margin-bottom: 7px;
+}
+
+.dato-financiero strong {
+    display: block;
+    color: #172554;
+    font-size: 1.25rem;
+    overflow-wrap: anywhere;
+}
+
+.dato-financiero .positivo {
+    color: #15803d;
+}
+
+.dato-financiero .pendiente {
+    color: #b45309;
+}
+
+/* FORMULARIOS */
+.panel-cierre .form-label {
+    font-weight: 600;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+    .cierre-contenido {
+        margin-left: 70px;
+        padding: 15px;
+    }
+
+    .panel-cierre {
+        padding: 18px;
+    }
+
+    .encabezado-cierre {
+        align-items: flex-start;
+    }
+}

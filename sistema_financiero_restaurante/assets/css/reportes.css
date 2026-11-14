@@ -1,0 +1,158 @@
+
+/* CONTENEDOR */
+.reportes-contenido {
+    margin-left: 250px;
+    padding: 30px;
+    background: #f3f6fc;
+    min-height: 100vh;
+}
+
+/* ENCABEZADO */
+.encabezado-reportes {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 15px;
+    margin-bottom: 25px;
+}
+
+.encabezado-reportes h2 {
+    color: #172554;
+    font-weight: 700;
+}
+
+.encabezado-reportes p {
+    color: #64748b;
+    margin-bottom: 0;
+}
+
+/* PANELES */
+.panel-reportes {
+    background: #fff;
+    padding: 25px;
+    border-radius: 15px;
+    margin-bottom: 22px;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+/* TÍTULOS */
+.titulo-seccion {
+    color: #172554;
+    font-weight: 700;
+    margin-bottom: 20px;
+}
+
+/* TARJETAS */
+.tarjeta-reporte {
+    background: #fff;
+    border-radius: 15px;
+    padding: 22px;
+    height: 100%;
+    box-shadow: 0 4px 15px rgba(0, 0, 0, 0.05);
+}
+
+.tarjeta-reporte small {
+    display: block;
+    color: #64748b;
+    margin-top: 15px;
+}
+
+.tarjeta-reporte h4 {
+    font-weight: 700;
+    margin-top: 8px;
+    font-size: 1.35rem;
+    overflow-wrap: anywhere;
+}
+
+.icono-reporte {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 23px;
+}
+
+.icono-reporte.azul {
+    background: #dbeafe;
+    color: #2563eb;
+}
+
+.icono-reporte.rojo {
+    background: #fee2e2;
+    color: #dc2626;
+}
+
+.icono-reporte.naranja {
+    background: #ffedd5;
+    color: #ea580c;
+}
+
+.icono-reporte.verde {
+    background: #dcfce7;
+    color: #15803d;
+}
+
+.texto-positivo {
+    color: #15803d;
+}
+
+.texto-negativo {
+    color: #dc2626;
+}
+
+/* TABLAS */
+.tabla-reportes {
+    margin-bottom: 0;
+    vertical-align: middle;
+}
+
+.tabla-reportes thead th {
+    background: #f1f5f9;
+    color: #172554;
+    white-space: nowrap;
+}
+
+.tabla-reportes td {
+    padding-top: 13px;
+    padding-bottom: 13px;
+}
+
+.fila-total td {
+    background: #f1f5f9;
+    font-weight: 700;
+}
+
+/* RESUMEN FINAL */
+.resumen-final {
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 15px;
+    background: #fff;
+    border-radius: 12px;
+    padding: 20px;
+    margin-top: 20px;
+}
+
+/* RESPONSIVE */
+@media (max-width: 768px) {
+    .reportes-contenido {
+        margin-left: 70px;
+        padding: 15px;
+    }
+
+    .panel-reportes {
+        padding: 18px;
+    }
+
+    .encabezado-reportes {
+        align-items: flex-start;
+    }
+
+    .resumen-final {
+        flex-direction: column;
+    }
+}
