@@ -13,10 +13,12 @@ if (
 
 require_once "../config/conexion.php";
 
-$id_usuario = (int)$_SESSION["id_usuario"];
+$id_usuario = (int) $_SESSION["id_usuario"];
 $rol = $_SESSION["rol"];
 $nombre = $_SESSION["nombre"] ?? "Usuario";
 $es_admin = ($rol === "administrador");
+
+$paginaActiva = "gastos";
 
 if (empty($_SESSION["csrf_gastos"])) {
     $_SESSION["csrf_gastos"] = bin2hex(random_bytes(32));
@@ -25,7 +27,7 @@ if (empty($_SESSION["csrf_gastos"])) {
 $mensaje = "";
 $tipo_mensaje = "danger";
 
-// Buscar caja abierta del usuario.
+// Caja abierta del usuario.
 $stmt = $conexion->prepare("
     SELECT id_caja, monto_inicial
     FROM cajas
@@ -39,19 +41,13 @@ $stmt->execute();
 $caja = $stmt->get_result()->fetch_assoc();
 $stmt->close();
 
-
-// =====================================================
-// REGISTRAR GASTO
-// =====================================================
-
+// Registrar gasto.
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
     $token = $_POST["csrf_token"] ?? "";
 
     if (!hash_equals($_SESSION["csrf_gastos"], $token)) {
-
         $mensaje = "La solicitud no es válida. Recarga la página.";
-
     } else {
 
         $id_categoria = filter_input(
@@ -61,7 +57,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
         );
 
         $descripcion = trim($_POST["descripcion"] ?? "");
-        $monto = trim($_POST["monto"] ?? "");
+        $monto_texto = trim($_POST["monto"] ?? "");
         $medio_pago = $_POST["medio_pago"] ?? "";
         $origen_dinero = $_POST["origen_dinero"] ?? "";
 
@@ -77,31 +73,26 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
             "Cuenta bancaria"
         ];
 
-        $monto_valido = is_numeric($monto)
-            && is_finite((float)$monto)
-            && (float)$monto > 0;
+        $monto_valido = is_numeric($monto_texto)
+            && is_finite((float) $monto_texto)
+            && (float) $monto_texto > 0;
 
-        if (
-            !$id_categoria ||
-            !$monto_valido ||
-            $descripcion === ""
-        ) {
-
+        if (!$id_categoria || !$monto_valido || $descripcion === "") {
             $mensaje = "Completa todos los campos correctamente.";
 
         } elseif (
             !in_array($medio_pago, $medios_validos, true) ||
             !in_array($origen_dinero, $origenes_validos, true)
         ) {
-
             $mensaje = "Selecciona un medio de pago y un origen válidos.";
 
         } elseif (
-            ($origen_dinero === "Caja operativa" ||
-             $origen_dinero === "Efectivo administrador")
-            && $medio_pago !== "Efectivo"
+            in_array(
+                $origen_dinero,
+                ["Caja operativa", "Efectivo administrador"],
+                true
+            ) && $medio_pago !== "Efectivo"
         ) {
-
             $mensaje = "El efectivo debe registrarse con el medio de pago Efectivo.";
 
         } elseif (
@@ -112,12 +103,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 true
             )
         ) {
-
             $mensaje = "Para gastos bancarios selecciona SINPE Móvil o transferencia bancaria.";
 
         } else {
 
-            // Verificar categoría activa.
+            // Comprobar que la categoría esté activa.
             $verificar = $conexion->prepare("
                 SELECT id_categoria
                 FROM categorias_gastos
@@ -128,46 +118,37 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
             $verificar->bind_param("i", $id_categoria);
             $verificar->execute();
-
             $categoria = $verificar->get_result()->fetch_assoc();
             $verificar->close();
 
             if (!$categoria) {
-
                 $mensaje = "La categoría seleccionada no está disponible.";
-
             } else {
 
-                $monto = (float)$monto;
+                $monto = (float) $monto_texto;
                 $id_caja_gasto = null;
 
-                // Los gastos generales no necesitan una caja abierta.
-                // Los gastos excepcionales de caja sí.
                 if ($origen_dinero === "Caja operativa") {
-
                     if (!$caja) {
-
                         $mensaje = "No tienes una caja abierta para registrar este gasto.";
-
                     } else {
-
-                        $id_caja_gasto = (int)$caja["id_caja"];
+                        $id_caja_gasto = (int) $caja["id_caja"];
                     }
                 }
 
                 if ($mensaje === "") {
-
                     $conexion->begin_transaction();
 
                     try {
 
-                        // Si el gasto sale de fondos generales,
-                        // bloquear el saldo para evitar modificaciones simultáneas.
+                        // Bloquear el saldo para evitar actualizaciones simultáneas.
                         if (
-                            $origen_dinero === "Efectivo administrador" ||
-                            $origen_dinero === "Cuenta bancaria"
+                            in_array(
+                                $origen_dinero,
+                                ["Efectivo administrador", "Cuenta bancaria"],
+                                true
+                            )
                         ) {
-
                             $stmt = $conexion->prepare("
                                 SELECT id_saldo
                                 FROM saldos_financieros
@@ -186,7 +167,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             }
                         }
 
-                        // Insertar gasto.
+                        // Guardar el gasto.
                         $insertar = $conexion->prepare("
                             INSERT INTO gastos (
                                 id_caja,
@@ -215,7 +196,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         $insertar->execute();
                         $insertar->close();
 
-                        // Descontar de los fondos acumulados.
+                        // Descontar de los fondos correspondientes.
                         if ($origen_dinero === "Efectivo administrador") {
 
                             $stmt = $conexion->prepare("
@@ -233,8 +214,7 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                             $stmt = $conexion->prepare("
                                 UPDATE saldos_financieros
-                                SET saldo_bancario =
-                                    saldo_bancario - ?
+                                SET saldo_bancario = saldo_bancario - ?
                                 WHERE id_saldo = 1
                             ");
 
@@ -243,21 +223,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                             $stmt->close();
                         }
 
-                        // Los gastos de caja operativa no modifican
-                        // los saldos generales del administrador.
-
+                        // Caja operativa no modifica los saldos generales.
                         $conexion->commit();
 
                         $_SESSION["csrf_gastos"] = bin2hex(random_bytes(32));
-
-                        $_SESSION["gasto_exitoso"] =
-                            "Gasto registrado correctamente.";
+                        $_SESSION["gasto_exitoso"] = "Gasto registrado correctamente.";
 
                         header("Location: gastos.php");
                         exit;
 
                     } catch (Throwable $e) {
-
                         $conexion->rollback();
                         $mensaje = $e->getMessage();
                     }
@@ -267,24 +242,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
     }
 }
 
-
-// =====================================================
-// MENSAJE DE CONFIRMACIÓN
-// =====================================================
-
+// Mensaje después de registrar.
 if (isset($_SESSION["gasto_exitoso"])) {
-
     $mensaje = $_SESSION["gasto_exitoso"];
     $tipo_mensaje = "success";
-
     unset($_SESSION["gasto_exitoso"]);
 }
 
-
-// =====================================================
-// CONSULTAR CATEGORÍAS
-// =====================================================
-
+// Categorías activas.
 $categorias = [];
 
 $resultado_categorias = $conexion->query("
@@ -298,17 +263,12 @@ while ($fila = $resultado_categorias->fetch_assoc()) {
     $categorias[] = $fila;
 }
 
-
-// =====================================================
-// HISTORIAL RECIENTE
-// =====================================================
-
+// Historial reciente.
 $gastos = [];
 
 if ($es_admin) {
 
-    // El administrador puede consultar todos los gastos recientes.
-    $sql_historial = "
+    $resultado = $conexion->query("
         SELECT
             g.fecha_gasto,
             g.descripcion,
@@ -324,13 +284,10 @@ if ($es_admin) {
             ON g.id_usuario = u.id_usuario
         ORDER BY g.fecha_gasto DESC
         LIMIT 30
-    ";
-
-    $resultado = $conexion->query($sql_historial);
+    ");
 
 } else {
 
-    // El empleado consulta solamente sus propios gastos.
     $consulta = $conexion->prepare("
         SELECT
             g.fecha_gasto,
@@ -352,7 +309,6 @@ if ($es_admin) {
 
     $consulta->bind_param("i", $id_usuario);
     $consulta->execute();
-
     $resultado = $consulta->get_result();
 }
 
@@ -364,17 +320,9 @@ if (isset($consulta)) {
     $consulta->close();
 }
 
-
-// =====================================================
-// CONFIGURACIÓN DE PÁGINA
-// =====================================================
-
-$volver = $es_admin
-    ? "../admin/dashboard.php"
-    : "dashboard.php";
-
+// Formato de moneda.
 function colones($monto) {
-    return "₡" . number_format((float)$monto, 2, ",", ".");
+    return "₡" . number_format((float) $monto, 2, ",", ".");
 }
 ?>
 
@@ -382,7 +330,6 @@ function colones($monto) {
 <html lang="es">
 
 <head>
-
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -393,52 +340,73 @@ function colones($monto) {
         rel="stylesheet"
     >
 
-    <style>
+    <link
+        href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+        rel="stylesheet"
+    >
 
-        body {
-            background: #f1f4f9;
-            font-family: Arial, sans-serif;
+    <link rel="stylesheet" href="../assets/css/admin-dashboard.css">
+
+    <style>
+        .gastos-page {
+            max-width: 1500px;
+            margin: 0 auto;
         }
 
-        .encabezado {
+        .gastos-header {
             background: linear-gradient(135deg, #101c35, #1d3c70);
             color: white;
-            padding: 25px;
-            border-radius: 15px;
+            padding: 28px;
+            border-radius: 16px;
             margin-bottom: 25px;
         }
 
-        .panel {
+        .gastos-panel {
             background: white;
             padding: 25px;
-            border-radius: 15px;
-            box-shadow: 0 4px 15px rgba(0,0,0,.06);
+            border-radius: 16px;
+            box-shadow: 0 4px 15px rgba(0, 0, 0, .06);
             margin-bottom: 25px;
         }
 
-        .form-control,
-        .form-select {
-            padding: 12px;
+        .gastos-panel h4,
+        .gastos-panel h5 {
+            color: #172b4d;
+            font-weight: 600;
         }
 
-        .total {
+        .gastos-page .form-control,
+        .gastos-page .form-select {
+            padding: 11px 13px;
+            border-radius: 9px;
+        }
+
+        .gastos-page .form-label {
+            font-weight: 500;
+            color: #344054;
+        }
+
+        .gastos-total {
             background: #fff2df;
+            border: 1px solid #f5dfbd;
             border-radius: 12px;
             padding: 20px;
             text-align: center;
         }
 
-        .total h2 {
+        .gastos-total h2 {
             color: #d47b13;
-            font-weight: bold;
+            font-weight: 700;
+            margin-bottom: 0;
         }
 
         .btn-registrar {
             background: #1769d2;
             color: white;
-            padding: 12px 25px;
+            padding: 12px 24px;
             border: none;
-            border-radius: 8px;
+            border-radius: 9px;
+            font-weight: 600;
         }
 
         .btn-registrar:hover {
@@ -446,387 +414,438 @@ function colones($monto) {
             color: white;
         }
 
-        .tabla-contenedor {
+        .gastos-tabla {
             overflow-x: auto;
         }
 
-    </style>
+        .gastos-tabla table {
+            min-width: 850px;
+            vertical-align: middle;
+        }
 
+        .gastos-tabla th {
+            white-space: nowrap;
+        }
+
+        @media (max-width: 768px) {
+            .gastos-header {
+                padding: 20px;
+            }
+
+            .gastos-panel {
+                padding: 18px;
+            }
+        }
+    </style>
 </head>
 
 <body>
 
-<div class="container py-4">
+<?php require_once "../includes/sidebar.php"; ?>
 
-    <div class="encabezado">
+<main class="main-content">
 
-        <h2>Registro de gastos</h2>
+    <div class="container-fluid py-4 gastos-page">
 
-        <p class="mb-0">
-            Monster Dogs | Sistema financiero
-        </p>
+        <!-- ENCABEZADO -->
+        <section class="gastos-header">
 
-    </div>
-
-
-    <?php if ($mensaje !== ""): ?>
-
-        <div class="alert alert-<?php echo htmlspecialchars($tipo_mensaje); ?>">
-            <?php echo htmlspecialchars($mensaje); ?>
-        </div>
-
-    <?php endif; ?>
-
-
-    <!-- INFORMACIÓN DE CAJA -->
-
-    <?php if ($caja): ?>
-
-        <div class="panel">
-
-            <div class="d-flex justify-content-between flex-wrap gap-2">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
 
                 <div>
-
-                    <h5>Información de la caja</h5>
-
-                    <p class="mb-1">
-                        Usuario:
-                        <strong><?php echo htmlspecialchars($nombre); ?></strong>
-                    </p>
+                    <h2 class="mb-2">
+                        <i class="bi bi-receipt me-2"></i>
+                        Registro de gastos
+                    </h2>
 
                     <p class="mb-0">
-                        Monto inicial:
-                        <strong><?php echo colones($caja["monto_inicial"]); ?></strong>
+                        Monster Dogs | Sistema financiero
                     </p>
-
                 </div>
 
-                <span class="badge bg-success align-self-start fs-6">
-                    Caja abierta
-                </span>
+                <div class="text-end">
+                    <small class="d-block opacity-75">Usuario</small>
+                    <strong>
+                        <?php echo htmlspecialchars($nombre, ENT_QUOTES, "UTF-8"); ?>
+                    </strong>
+                </div>
 
             </div>
 
-        </div>
+        </section>
 
-    <?php else: ?>
+        <!-- MENSAJES -->
+        <?php if ($mensaje !== ""): ?>
 
-        <div class="alert alert-info">
-            No tienes una caja abierta. Puedes registrar gastos generales
-            utilizando los fondos acumulados del administrador.
-        </div>
+            <div class="alert alert-<?php echo htmlspecialchars($tipo_mensaje, ENT_QUOTES, "UTF-8"); ?> alert-dismissible fade show">
 
-    <?php endif; ?>
+                <?php echo htmlspecialchars($mensaje, ENT_QUOTES, "UTF-8"); ?>
 
+                <button
+                    type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Cerrar"
+                ></button>
 
-    <!-- FORMULARIO -->
-
-    <div class="panel">
-
-        <h4 class="mb-4">Registrar nuevo gasto</h4>
-
-        <?php if (count($categorias) === 0): ?>
-
-            <div class="alert alert-warning">
-                No hay categorías de gastos registradas.
-                Debes agregar categorías antes de registrar gastos.
             </div>
-
-        <?php else: ?>
-
-            <form method="POST" id="formGasto">
-
-                <input
-                    type="hidden"
-                    name="csrf_token"
-                    value="<?php echo htmlspecialchars($_SESSION["csrf_gastos"]); ?>"
-                >
-
-                <div class="row g-3">
-
-                    <div class="col-md-6">
-
-                        <label class="form-label">Categoría</label>
-
-                        <select
-                            name="id_categoria"
-                            class="form-select"
-                            required
-                        >
-
-                            <option value="">
-                                Selecciona una categoría
-                            </option>
-
-                            <?php foreach ($categorias as $categoria): ?>
-
-                                <option value="<?php echo (int)$categoria["id_categoria"]; ?>">
-                                    <?php echo htmlspecialchars($categoria["nombre_categoria"]); ?>
-                                </option>
-
-                            <?php endforeach; ?>
-
-                        </select>
-
-                    </div>
-
-
-                    <div class="col-md-6">
-
-                        <label class="form-label">Monto del gasto (₡)</label>
-
-                        <input
-                            type="number"
-                            name="monto"
-                            id="monto"
-                            class="form-control"
-                            min="0.01"
-                            step="0.01"
-                            placeholder="Ejemplo: 15000"
-                            required
-                        >
-
-                    </div>
-
-
-                    <div class="col-12">
-
-                        <label class="form-label">
-                            Descripción del gasto
-                        </label>
-
-                        <textarea
-                            name="descripcion"
-                            class="form-control"
-                            rows="2"
-                            maxlength="255"
-                            placeholder="Describe en qué se utilizó el dinero"
-                            required
-                        ></textarea>
-
-                    </div>
-
-
-                    <div class="col-md-6">
-
-                        <label class="form-label">Medio de pago</label>
-
-                        <select
-                            name="medio_pago"
-                            id="medio_pago"
-                            class="form-select"
-                            required
-                        >
-
-                            <option value="">
-                                Selecciona el medio de pago
-                            </option>
-
-                            <option value="Efectivo">
-                                Efectivo
-                            </option>
-
-                            <option value="SINPE Móvil">
-                                SINPE Móvil
-                            </option>
-
-                            <option value="Transferencia bancaria">
-                                Transferencia bancaria
-                            </option>
-
-                        </select>
-
-                    </div>
-
-
-                    <div class="col-md-6">
-
-                        <label class="form-label">Origen del dinero</label>
-
-                        <select
-                            name="origen_dinero"
-                            id="origen_dinero"
-                            class="form-select"
-                            required
-                        >
-
-                            <option value="">
-                                Selecciona el origen
-                            </option>
-
-                            <option value="Efectivo administrador">
-                                Efectivo acumulado del administrador
-                            </option>
-
-                            <option value="Cuenta bancaria">
-                                Cuenta bancaria
-                            </option>
-
-                            <?php if ($caja): ?>
-
-                                <option value="Caja operativa">
-                                    Caja operativa (gasto excepcional)
-                                </option>
-
-                            <?php endif; ?>
-
-                        </select>
-
-                    </div>
-
-
-                    <div class="col-12">
-
-                        <div class="alert alert-info mb-0">
-
-                            <strong>Importante:</strong>
-
-                            Los gastos generales se descuentan de los fondos
-                            acumulados del administrador. No se descuentan
-                            de las ventas del día.
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="col-12">
-
-                        <div class="total">
-
-                            <p class="mb-1">Monto del gasto</p>
-
-                            <h2 id="totalGasto">₡0,00</h2>
-
-                        </div>
-
-                    </div>
-
-
-                    <div class="col-12 d-flex flex-wrap gap-2">
-
-                        <button type="submit" class="btn-registrar">
-                            Registrar gasto
-                        </button>
-
-                        <a
-                            href="<?php echo htmlspecialchars($volver); ?>"
-                            class="btn btn-secondary"
-                        >
-                            Volver al panel
-                        </a>
-
-                    </div>
-
-                </div>
-
-            </form>
 
         <?php endif; ?>
 
-    </div>
+        <!-- INFORMACIÓN DE CAJA -->
+        <?php if ($caja): ?>
 
+            <section class="gastos-panel">
 
-    <!-- HISTORIAL -->
+                <div class="d-flex justify-content-between align-items-center flex-wrap gap-3">
 
-    <div class="panel">
+                    <div>
+                        <h5 class="mb-3">
+                            <i class="bi bi-cash-stack me-2"></i>
+                            Información de la caja
+                        </h5>
 
-        <h4 class="mb-3">Gastos recientes</h4>
+                        <p class="mb-1">
+                            Usuario:
+                            <strong>
+                                <?php echo htmlspecialchars($nombre, ENT_QUOTES, "UTF-8"); ?>
+                            </strong>
+                        </p>
 
-        <div class="tabla-contenedor">
+                        <p class="mb-0">
+                            Monto inicial:
+                            <strong>
+                                <?php echo colones($caja["monto_inicial"]); ?>
+                            </strong>
+                        </p>
+                    </div>
 
-            <table class="table table-striped table-hover">
+                    <span class="badge bg-success fs-6">
+                        <i class="bi bi-check-circle me-1"></i>
+                        Caja abierta
+                    </span>
 
-                <thead class="table-dark">
+                </div>
 
-                    <tr>
-                        <th>Fecha</th>
-                        <th>Responsable</th>
-                        <th>Categoría</th>
-                        <th>Descripción</th>
-                        <th>Medio de pago</th>
-                        <th>Origen</th>
-                        <th>Monto</th>
-                    </tr>
+            </section>
 
-                </thead>
+        <?php else: ?>
 
-                <tbody>
+            <div class="alert alert-info">
+                <i class="bi bi-info-circle me-2"></i>
+                No tienes una caja abierta. Puedes registrar gastos generales
+                utilizando los fondos acumulados del administrador.
+            </div>
 
-                    <?php if (count($gastos) > 0): ?>
+        <?php endif; ?>
 
-                        <?php foreach ($gastos as $gasto): ?>
+        <!-- FORMULARIO -->
+        <section class="gastos-panel">
+
+            <h4 class="mb-4">
+                <i class="bi bi-plus-circle me-2"></i>
+                Registrar nuevo gasto
+            </h4>
+
+            <?php if (count($categorias) === 0): ?>
+
+                <div class="alert alert-warning mb-0">
+                    No hay categorías de gastos registradas.
+                    Debes agregar categorías antes de registrar gastos.
+                </div>
+
+            <?php else: ?>
+
+                <form method="POST" id="formGasto">
+
+                    <input
+                        type="hidden"
+                        name="csrf_token"
+                        value="<?php echo htmlspecialchars($_SESSION["csrf_gastos"], ENT_QUOTES, "UTF-8"); ?>"
+                    >
+
+                    <div class="row g-3">
+
+                        <!-- CATEGORÍA -->
+                        <div class="col-md-6">
+
+                            <label for="id_categoria" class="form-label">
+                                Categoría
+                            </label>
+
+                            <select
+                                name="id_categoria"
+                                id="id_categoria"
+                                class="form-select"
+                                required
+                            >
+                                <option value="">
+                                    Selecciona una categoría
+                                </option>
+
+                                <?php foreach ($categorias as $categoria): ?>
+
+                                    <option value="<?php echo (int) $categoria["id_categoria"]; ?>">
+                                        <?php echo htmlspecialchars($categoria["nombre_categoria"], ENT_QUOTES, "UTF-8"); ?>
+                                    </option>
+
+                                <?php endforeach; ?>
+
+                            </select>
+
+                        </div>
+
+                        <!-- MONTO -->
+                        <div class="col-md-6">
+
+                            <label for="monto" class="form-label">
+                                Monto del gasto (₡)
+                            </label>
+
+                            <input
+                                type="number"
+                                name="monto"
+                                id="monto"
+                                class="form-control"
+                                min="0.01"
+                                step="0.01"
+                                placeholder="Ejemplo: 15000"
+                                required
+                            >
+
+                        </div>
+
+                        <!-- DESCRIPCIÓN -->
+                        <div class="col-12">
+
+                            <label for="descripcion" class="form-label">
+                                Descripción del gasto
+                            </label>
+
+                            <textarea
+                                name="descripcion"
+                                id="descripcion"
+                                class="form-control"
+                                rows="2"
+                                maxlength="255"
+                                placeholder="Describe en qué se utilizó el dinero"
+                                required
+                            ></textarea>
+
+                        </div>
+
+                        <!-- MEDIO DE PAGO -->
+                        <div class="col-md-6">
+
+                            <label for="medio_pago" class="form-label">
+                                Medio de pago
+                            </label>
+
+                            <select
+                                name="medio_pago"
+                                id="medio_pago"
+                                class="form-select"
+                                required
+                            >
+                                <option value="">
+                                    Selecciona el medio de pago
+                                </option>
+
+                                <option value="Efectivo">Efectivo</option>
+                                <option value="SINPE Móvil">SINPE Móvil</option>
+                                <option value="Transferencia bancaria">
+                                    Transferencia bancaria
+                                </option>
+                            </select>
+
+                        </div>
+
+                        <!-- ORIGEN DEL DINERO -->
+                        <div class="col-md-6">
+
+                            <label for="origen_dinero" class="form-label">
+                                Origen del dinero
+                            </label>
+
+                            <select
+                                name="origen_dinero"
+                                id="origen_dinero"
+                                class="form-select"
+                                required
+                            >
+                                <option value="">
+                                    Selecciona el origen
+                                </option>
+
+                                <option value="Efectivo administrador">
+                                    Efectivo acumulado del administrador
+                                </option>
+
+                                <option value="Cuenta bancaria">
+                                    Cuenta bancaria
+                                </option>
+
+                                <?php if ($caja): ?>
+
+                                    <option value="Caja operativa">
+                                        Caja operativa (gasto excepcional)
+                                    </option>
+
+                                <?php endif; ?>
+
+                            </select>
+
+                        </div>
+
+                        <!-- AVISO -->
+                        <div class="col-12">
+
+                            <div class="alert alert-info mb-0">
+                                <strong>Importante:</strong>
+                                Los gastos generales se descuentan de los fondos
+                                acumulados del administrador. No se descuentan
+                                de las ventas del día.
+                            </div>
+
+                        </div>
+
+                        <!-- TOTAL -->
+                        <div class="col-12">
+
+                            <div class="gastos-total">
+
+                                <p class="mb-2">Monto del gasto</p>
+
+                                <h2 id="totalGasto">₡0,00</h2>
+
+                            </div>
+
+                        </div>
+
+                        <!-- BOTÓN -->
+                        <div class="col-12 d-flex flex-wrap gap-2">
+
+                            <button type="submit" class="btn-registrar">
+                                <i class="bi bi-check-circle me-2"></i>
+                                Registrar gasto
+                            </button>
+                
+                            <a href="../admin/dashboard.php" class="btn btn-secondary">
+        
+        
+                            <i class="bi bi-arrow-left me-2"></i>
+        
+                            Volver al panel
+    
+                        </a>
+                        </div>
+
+                    </div>
+
+                </form>
+
+            <?php endif; ?>
+
+        </section>
+
+        <!-- HISTORIAL -->
+        <section class="gastos-panel">
+
+            <h4 class="mb-4">
+                <i class="bi bi-clock-history me-2"></i>
+                Gastos recientes
+            </h4>
+
+            <div class="gastos-tabla">
+
+                <table class="table table-striped table-hover">
+
+                    <thead class="table-dark">
+                        <tr>
+                            <th>Fecha</th>
+                            <th>Responsable</th>
+                            <th>Categoría</th>
+                            <th>Descripción</th>
+                            <th>Medio de pago</th>
+                            <th>Origen</th>
+                            <th>Monto</th>
+                        </tr>
+                    </thead>
+
+                    <tbody>
+
+                        <?php if (count($gastos) > 0): ?>
+
+                            <?php foreach ($gastos as $gasto): ?>
+
+                                <tr>
+
+                                    <td>
+                                        <?php echo htmlspecialchars($gasto["fecha_gasto"], ENT_QUOTES, "UTF-8"); ?>
+                                    </td>
+
+                                    <td>
+                                        <?php echo htmlspecialchars($gasto["nombre_usuario"], ENT_QUOTES, "UTF-8"); ?>
+                                    </td>
+
+                                    <td>
+                                        <?php echo htmlspecialchars($gasto["nombre_categoria"], ENT_QUOTES, "UTF-8"); ?>
+                                    </td>
+
+                                    <td>
+                                        <?php echo htmlspecialchars($gasto["descripcion"], ENT_QUOTES, "UTF-8"); ?>
+                                    </td>
+
+                                    <td>
+                                        <?php echo htmlspecialchars($gasto["medio_pago"], ENT_QUOTES, "UTF-8"); ?>
+                                    </td>
+
+                                    <td>
+                                        <?php echo htmlspecialchars($gasto["origen_dinero"], ENT_QUOTES, "UTF-8"); ?>
+                                    </td>
+
+                                    <td>
+                                        <strong>
+                                            <?php echo colones($gasto["monto"]); ?>
+                                        </strong>
+                                    </td>
+
+                                </tr>
+
+                            <?php endforeach; ?>
+
+                        <?php else: ?>
 
                             <tr>
-
-                                <td>
-                                    <?php echo htmlspecialchars($gasto["fecha_gasto"]); ?>
+                                <td colspan="7" class="text-center py-4">
+                                    Todavía no hay gastos registrados.
                                 </td>
-
-                                <td>
-                                    <?php echo htmlspecialchars($gasto["nombre_usuario"]); ?>
-                                </td>
-
-                                <td>
-                                    <?php echo htmlspecialchars($gasto["nombre_categoria"]); ?>
-                                </td>
-
-                                <td>
-                                    <?php echo htmlspecialchars($gasto["descripcion"]); ?>
-                                </td>
-
-                                <td>
-                                    <?php echo htmlspecialchars($gasto["medio_pago"]); ?>
-                                </td>
-
-                                <td>
-                                    <?php echo htmlspecialchars($gasto["origen_dinero"]); ?>
-                                </td>
-
-                                <td>
-                                    <strong>
-                                        <?php echo colones($gasto["monto"]); ?>
-                                    </strong>
-                                </td>
-
                             </tr>
 
-                        <?php endforeach; ?>
+                        <?php endif; ?>
 
-                    <?php else: ?>
+                    </tbody>
 
-                        <tr>
+                </table>
 
-                            <td colspan="7" class="text-center">
-                                Todavía no hay gastos registrados.
-                            </td>
+            </div>
 
-                        </tr>
-
-                    <?php endif; ?>
-
-                </tbody>
-
-            </table>
-
-        </div>
+        </section>
 
     </div>
 
-</div>
+</main>
 
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 
 <script>
-
 const campoMonto = document.getElementById("monto");
 const totalGasto = document.getElementById("totalGasto");
 const origenDinero = document.getElementById("origen_dinero");
 const medioPago = document.getElementById("medio_pago");
 
 function calcularGasto() {
-
-    if (!campoMonto) return;
+    if (!campoMonto || !totalGasto) return;
 
     const monto = Number(campoMonto.value) || 0;
 
@@ -842,11 +861,10 @@ if (campoMonto) {
 
 calcularGasto();
 
-
-// Ayudar a seleccionar un medio de pago compatible.
+// Seleccionar medios de pago compatibles con el origen.
 if (origenDinero && medioPago) {
 
-    origenDinero.addEventListener("change", function() {
+    origenDinero.addEventListener("change", function () {
 
         if (
             this.value === "Efectivo administrador" ||
@@ -860,8 +878,8 @@ if (origenDinero && medioPago) {
         }
 
     });
-}
 
+}
 </script>
 
 </body>

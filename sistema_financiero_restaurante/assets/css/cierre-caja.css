@@ -2,7 +2,8 @@
 /* CONTENEDOR PRINCIPAL */
 .cierre-contenido {
     padding: 30px;
-    margin-left: 250px;
+    width: 100%;
+    box-sizing: border-box;
 }
 
 /* ENCABEZADO */
@@ -37,6 +38,7 @@
     padding: 17px;
     border: 1px solid #e5e7eb;
     border-radius: 12px;
+    box-sizing: border-box;
 }
 
 .dato-financiero small {
@@ -68,7 +70,6 @@
 /* RESPONSIVE */
 @media (max-width: 768px) {
     .cierre-contenido {
-        margin-left: 70px;
         padding: 15px;
     }
 

@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -277,14 +276,10 @@ function textoDiferencia($monto) {
 }
 
 ?>
-
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
-
     <meta charset="UTF-8">
-
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Saldos financieros | Monster Dogs</title>
@@ -299,8 +294,10 @@ function textoDiferencia($monto) {
         rel="stylesheet"
     >
 
-    <style>
+    <!-- CSS GENERAL DEL PANEL -->
+    <link rel="stylesheet" href="../assets/css/admin-dashboard.css">
 
+    <style>
         body {
             background: #f3f6fc;
             font-family: 'Segoe UI', Arial, sans-serif;
@@ -411,30 +408,21 @@ function textoDiferencia($monto) {
         .tabla-contenedor table {
             min-width: 850px;
         }
-
-        .volver {
-            color: white;
-            text-decoration: none;
-            display: inline-block;
-            margin-top: 12px;
-        }
-
-        .volver:hover {
-            color: #cbd5e1;
-        }
-
     </style>
-
 </head>
 
 <body>
 
+<?php
+$paginaActiva = "saldos";
+require_once "../includes/sidebar.php";
+?>
+
+<main class="main-content">
 <div class="container-fluid px-4 py-4">
 
     <!-- ENCABEZADO -->
-
     <div class="encabezado">
-
         <h2>
             <i class="bi bi-wallet2"></i>
             Saldos financieros
@@ -443,25 +431,14 @@ function textoDiferencia($monto) {
         <p class="mb-0">
             Monster Dogs | Control de dinero acumulado
         </p>
-
-        <a href="dashboard.php" class="volver">
-            <i class="bi bi-arrow-left"></i>
-            Volver al panel de administración
-        </a>
-
     </div>
 
-
     <!-- MENSAJES -->
-
     <?php if ($mensaje !== ""): ?>
-
         <div class="alert alert-<?php echo htmlspecialchars($tipo_mensaje); ?>">
             <?php echo htmlspecialchars($mensaje); ?>
         </div>
-
     <?php endif; ?>
-
 
     <?php if (!$saldos): ?>
 
@@ -472,16 +449,11 @@ function textoDiferencia($monto) {
 
     <?php else: ?>
 
-
         <!-- TARJETAS DE SALDOS -->
-
         <div class="row g-4 mb-4">
 
-
             <!-- EFECTIVO ADMINISTRADOR -->
-
             <div class="col-md-6 col-xl-4">
-
                 <div class="saldo-card">
 
                     <div class="saldo-icono icono-efectivo">
@@ -505,14 +477,10 @@ function textoDiferencia($monto) {
                     <?php endif; ?>
 
                 </div>
-
             </div>
 
-
             <!-- CUENTA BANCARIA -->
-
             <div class="col-md-6 col-xl-4">
-
                 <div class="saldo-card">
 
                     <div class="saldo-icono icono-banco">
@@ -536,14 +504,10 @@ function textoDiferencia($monto) {
                     <?php endif; ?>
 
                 </div>
-
             </div>
 
-
             <!-- DATAFONO -->
-
             <div class="col-md-6 col-xl-4">
-
                 <div class="saldo-card">
 
                     <div class="saldo-icono icono-datafono">
@@ -567,14 +531,12 @@ function textoDiferencia($monto) {
                     <?php endif; ?>
 
                 </div>
-
             </div>
 
         </div>
 
-
+```php
         <!-- FORMULARIO DE AJUSTES -->
-
         <div class="panel">
 
             <h4 class="mb-2">
@@ -587,7 +549,6 @@ function textoDiferencia($monto) {
                 Cada modificación quedará registrada en el historial.
             </p>
 
-
             <form method="POST">
 
                 <input
@@ -596,11 +557,9 @@ function textoDiferencia($monto) {
                     value="<?php echo htmlspecialchars($_SESSION["csrf_saldos"]); ?>"
                 >
 
-
                 <div class="row g-3">
 
                     <div class="col-md-6">
-
                         <label class="form-label">
                             Saldo que deseas modificar
                         </label>
@@ -610,26 +569,20 @@ function textoDiferencia($monto) {
                             class="form-select"
                             required
                         >
-
                             <option value="">
                                 Selecciona un saldo
                             </option>
 
                             <?php foreach ($tipos_saldo as $tipo => $datos): ?>
-
                                 <option value="<?php echo htmlspecialchars($tipo); ?>">
                                     <?php echo htmlspecialchars($datos["nombre"]); ?>
                                 </option>
-
                             <?php endforeach; ?>
 
                         </select>
-
                     </div>
 
-
                     <div class="col-md-6">
-
                         <label class="form-label">
                             Nuevo saldo (₡)
                         </label>
@@ -646,12 +599,9 @@ function textoDiferencia($monto) {
                         <small class="text-muted">
                             Puedes ingresar cantidades negativas.
                         </small>
-
                     </div>
 
-
                     <div class="col-12">
-
                         <label class="form-label">
                             Justificación del ajuste
                         </label>
@@ -664,48 +614,36 @@ function textoDiferencia($monto) {
                             placeholder="Explica por qué estás modificando este saldo..."
                             required
                         ></textarea>
-
                     </div>
 
-
                     <div class="col-12">
-
                         <div class="alert alert-info mb-0">
-
                             <strong>Importante:</strong>
 
                             El sistema guardará el saldo anterior, el nuevo
                             saldo, la diferencia, la fecha y el usuario
                             responsable del ajuste.
-
                         </div>
-
                     </div>
 
+<div class="col-12 d-flex align-items-center gap-3">
 
-                    <div class="col-12">
+    <button type="submit" class="btn-guardar">
+        <i class="bi bi-save"></i>
+        Guardar ajuste
+    </button>
 
-                        <button type="submit" class="btn-guardar">
-
-                            <i class="bi bi-save"></i>
-                            Guardar ajuste
-
-                        </button>
-
-                    </div>
+</div>
 
                 </div>
-
             </form>
 
         </div>
-
 
     <?php endif; ?>
 
 
     <!-- HISTORIAL DE AJUSTES -->
-
     <div class="panel">
 
         <h4 class="mb-3">
@@ -717,13 +655,11 @@ function textoDiferencia($monto) {
             Últimos 30 ajustes realizados por los administradores.
         </p>
 
-
         <div class="tabla-contenedor">
 
             <table class="table table-striped table-hover align-middle">
 
                 <thead class="table-dark">
-
                     <tr>
                         <th>Fecha</th>
                         <th>Responsable</th>
@@ -733,16 +669,13 @@ function textoDiferencia($monto) {
                         <th>Diferencia</th>
                         <th>Justificación</th>
                     </tr>
-
                 </thead>
-
 
                 <tbody>
 
                     <?php if (count($historial) > 0): ?>
 
                         <?php foreach ($historial as $ajuste): ?>
-
                             <tr>
 
                                 <td>
@@ -778,31 +711,32 @@ function textoDiferencia($monto) {
                                 </td>
 
                             </tr>
-
                         <?php endforeach; ?>
 
                     <?php else: ?>
 
                         <tr>
-
                             <td colspan="7" class="text-center text-muted">
                                 Todavía no existen ajustes financieros registrados.
                             </td>
-
                         </tr>
 
                     <?php endif; ?>
 
                 </tbody>
-
             </table>
 
         </div>
-
+    <!-- BOTÓN VOLVER AL PANEL AL FINAL -->
+    <div class="d-flex justify-content-start mt-4 mb-3">
+        <a href="dashboard.php" class="btn btn-secondary">
+            <i class="bi bi-arrow-left me-2"></i>
+            Volver al panel
+        </a>
     </div>
 
-
 </div>
+</main>
 
 </body>
 </html>

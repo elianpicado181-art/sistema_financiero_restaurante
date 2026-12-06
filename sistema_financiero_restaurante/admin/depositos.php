@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -276,14 +275,12 @@ $recibidos = $conexion->query("
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
           rel="stylesheet">
 
-    <link rel="stylesheet" href="../assets/css/style.css">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+          rel="stylesheet">
+
+    <link rel="stylesheet" href="../assets/css/admin-dashboard.css">
 
     <style>
-        .contenido {
-            padding: 30px;
-            margin-left: 250px;
-        }
-
         .panel {
             background: white;
             padding: 25px;
@@ -320,20 +317,18 @@ $recibidos = $conexion->query("
         .campo-monto {
             width: 125px;
         }
-
-        @media(max-width: 768px) {
-            .contenido {
-                margin-left: 70px;
-                padding: 15px;
-            }
-        }
     </style>
 
 </head>
 
 <body>
 
-<div class="contenido">
+<?php
+$paginaActiva = "depositos";
+require_once "../includes/sidebar.php";
+?>
+
+<main class="main-content">
 
     <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
 
@@ -343,10 +338,6 @@ $recibidos = $conexion->query("
                 Control de depósitos pendientes y recibidos.
             </p>
         </div>
-
-        <a href="dashboard.php" class="btn btn-outline-secondary">
-            Volver al panel
-        </a>
 
     </div>
 
@@ -680,7 +671,15 @@ $recibidos = $conexion->query("
 
     </div>
 
-</div>
+    <!-- BOTÓN VOLVER AL PANEL -->
+    <div class="mt-4 mb-3">
+        <a href="dashboard.php" class="btn btn-secondary">
+            <i class="bi bi-arrow-left me-2"></i>
+            Volver al panel
+        </a>
+    </div>
+
+</main>
 
 </body>
 </html>

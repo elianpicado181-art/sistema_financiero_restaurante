@@ -1,11 +1,6 @@
-
 <?php
 session_start();
 require_once "../config/conexion.php";
-
-// =====================================================
-// SEGURIDAD Y SESIÓN
-// =====================================================
 
 if (!isset($_SESSION["id_usuario"])) {
     header("Location: ../auth/login.php");
@@ -31,10 +26,6 @@ $error = "";
 $resumen_cierre = null;
 $id_caja_seleccionada = 0;
 
-// =====================================================
-// FUNCIONES
-// =====================================================
-
 function h($valor) {
     return htmlspecialchars((string)$valor, ENT_QUOTES, "UTF-8");
 }
@@ -44,8 +35,6 @@ function colones($monto) {
 }
 
 function obtenerResumen($conexion, $id_caja) {
-
-    // Ventas y comisiones de datáfono
     $stmt = $conexion->prepare("
         SELECT
             COALESCE(SUM(efectivo), 0) AS ventas_efectivo,
@@ -62,24 +51,20 @@ function obtenerResumen($conexion, $id_caja) {
     $ventas = $stmt->get_result()->fetch_assoc();
     $stmt->close();
 
-    // Gastos de la caja
     $stmt = $conexion->prepare("
         SELECT
             COALESCE(SUM(
                 CASE WHEN origen_dinero = 'Caja operativa'
                 THEN monto ELSE 0 END
             ), 0) AS gastos_efectivo,
-
             COALESCE(SUM(
                 CASE WHEN origen_dinero = 'SINPE Móvil'
                 THEN monto ELSE 0 END
             ), 0) AS gastos_sinpe,
-
             COALESCE(SUM(
                 CASE WHEN origen_dinero = 'Cuenta bancaria'
                 THEN monto ELSE 0 END
             ), 0) AS gastos_bancarios
-
         FROM gastos
         WHERE id_caja = ?
     ");
@@ -102,39 +87,33 @@ function obtenerResumen($conexion, $id_caja) {
     ];
 }
 
-// =====================================================
-// PROCESAR CIERRE
-// =====================================================
-
 if ($_SERVER["REQUEST_METHOD"] === "POST") {
-
     $token = $_POST["token"] ?? "";
 
     if (!hash_equals($_SESSION["token_cierre"], $token)) {
         $error = "La solicitud no es válida. Recargue la página.";
-
     } else {
-
         $id_caja_post = (int)($_POST["id_caja"] ?? 0);
+
         $efectivo_contado = filter_var(
             $_POST["efectivo_contado"] ?? null,
             FILTER_VALIDATE_FLOAT
         );
+
         $observacion = trim($_POST["observacion_diferencia"] ?? "");
 
         if ($id_caja_post <= 0) {
             $error = "Seleccione una caja válida.";
-
-        } elseif ($efectivo_contado === false || !is_finite($efectivo_contado) || $efectivo_contado < 0) {
+        } elseif (
+            $efectivo_contado === false ||
+            !is_finite($efectivo_contado) ||
+            $efectivo_contado < 0
+        ) {
             $error = "El efectivo contado no puede ser negativo.";
-
         } else {
-
             $conexion->begin_transaction();
 
             try {
-
-                // Bloquear y validar la caja
                 if ($es_admin) {
                     $stmt = $conexion->prepare("
                         SELECT id_caja, monto_inicial, estado
@@ -142,8 +121,8 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                         WHERE id_caja = ?
                         FOR UPDATE
                     ");
-                    $stmt->bind_param("i", $id_caja_post);
 
+                    $stmt->bind_param("i", $id_caja_post);
                 } else {
                     $stmt = $conexion->prepare("
                         SELECT id_caja, monto_inicial, estado
@@ -152,7 +131,12 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                           AND id_usuario = ?
                         FOR UPDATE
                     ");
-                    $stmt->bind_param("ii", $id_caja_post, $id_usuario);
+
+                    $stmt->bind_param(
+                        "ii",
+                        $id_caja_post,
+                        $id_usuario
+                    );
                 }
 
                 $stmt->execute();
@@ -160,30 +144,37 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmt->close();
 
                 if (!$caja || $caja["estado"] !== "Abierta") {
-                    throw new Exception("La caja no existe o ya está cerrada.");
+                    throw new Exception(
+                        "La caja no existe o ya está cerrada."
+                    );
                 }
 
                 $id_caja = (int)$caja["id_caja"];
                 $monto_inicial = (float)$caja["monto_inicial"];
 
-                // Calcular resumen
                 $resumen = obtenerResumen($conexion, $id_caja);
 
                 $efectivo_esperado = $monto_inicial
                     + $resumen["ventas_efectivo"]
                     - $resumen["gastos_efectivo"];
 
-                $diferencia = round($efectivo_contado - $efectivo_esperado, 2);
+                $diferencia = round(
+                    $efectivo_contado - $efectivo_esperado,
+                    2
+                );
 
                 if (abs($diferencia) >= 0.01 && $observacion === "") {
-                    throw new Exception("Debe justificar la diferencia de efectivo.");
+                    throw new Exception(
+                        "Debe justificar la diferencia de efectivo."
+                    );
                 }
 
-                // Reservar ₡25.000 y retirar el excedente
                 $fondo_reservado = min($efectivo_contado, 25000);
-                $efectivo_retirado = max(0, $efectivo_contado - 25000);
+                $efectivo_retirado = max(
+                    0,
+                    $efectivo_contado - 25000
+                );
 
-                // Verificar y bloquear los saldos generales
                 $stmt = $conexion->prepare("
                     SELECT id_saldo
                     FROM saldos_financieros
@@ -196,10 +187,11 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmt->close();
 
                 if (!$saldo_existente) {
-                    throw new Exception("No existe el registro de saldos financieros.");
+                    throw new Exception(
+                        "No existe el registro de saldos financieros."
+                    );
                 }
 
-                // Registrar el cierre
                 $stmt = $conexion->prepare("
                     INSERT INTO cierres_caja (
                         id_caja,
@@ -245,7 +237,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $id_cierre = $conexion->insert_id;
                 $stmt->close();
 
-                // Guardar fondo reservado y retiro
                 $stmt = $conexion->prepare("
                     UPDATE cierres_caja
                     SET fondo_reservado = ?,
@@ -263,10 +254,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
 
                 $stmt->execute();
                 $stmt->close();
-
-                // =================================================
-                // REGISTRAR DEPÓSITOS INDIVIDUALES DE DATÁFONO
-                // =================================================
 
                 $stmt = $conexion->prepare("
                     SELECT id_venta, datafono
@@ -295,7 +282,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $total_datafono_neto = 0;
 
                 while ($venta = $ventas_datafono->fetch_assoc()) {
-
                     $id_venta = (int)$venta["id_venta"];
                     $monto_bruto = (float)$venta["datafono"];
                     $comision = round($monto_bruto * 0.03, 2);
@@ -320,16 +306,16 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $insertar_deposito->close();
                 $stmt->close();
 
-                // Verificar total de depósitos
-                if (abs(round($total_datafono_neto - $resumen["neto_datafono"], 2)) > 0.01) {
+                if (
+                    abs(round(
+                        $total_datafono_neto - $resumen["neto_datafono"],
+                        2
+                    )) > 0.01
+                ) {
                     throw new Exception(
                         "El total de depósitos individuales no coincide con el resumen del datáfono."
                     );
                 }
-
-                // =================================================
-                // ACTUALIZAR SALDOS FINANCIEROS
-                // =================================================
 
                 $stmt = $conexion->prepare("
                     UPDATE saldos_financieros
@@ -349,7 +335,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $stmt->execute();
                 $stmt->close();
 
-                // Cerrar caja definitivamente
                 $stmt = $conexion->prepare("
                     UPDATE cajas
                     SET estado = 'Cerrada'
@@ -365,7 +350,6 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 }
 
                 $stmt->close();
-
                 $conexion->commit();
 
                 $resumen_cierre = [
@@ -382,22 +366,14 @@ if ($_SERVER["REQUEST_METHOD"] === "POST") {
                 $_SESSION["token_cierre"] = bin2hex(random_bytes(32));
 
                 $mensaje = "Caja cerrada correctamente. Los depósitos de datáfono quedaron registrados como pendientes.";
-
             } catch (Throwable $e) {
-
                 $conexion->rollback();
                 $error = $e->getMessage();
             }
         }
     }
 }
-
-// =====================================================
-// CONSULTAR CAJAS ABIERTAS
-// =====================================================
-
 if ($es_admin) {
-
     $resultado_cajas = $conexion->query("
         SELECT
             c.id_caja,
@@ -413,9 +389,7 @@ if ($es_admin) {
     $id_caja_seleccionada = (int)(
         $_POST["id_caja"] ?? $_GET["id_caja"] ?? 0
     );
-
 } else {
-
     $stmt = $conexion->prepare("
         SELECT id_caja, fecha_apertura, monto_inicial
         FROM cajas
@@ -429,13 +403,13 @@ if ($es_admin) {
     $resultado_cajas = $stmt->get_result();
 
     $fila_caja = $resultado_cajas->fetch_assoc();
+
     $id_caja_seleccionada = $fila_caja
         ? (int)$fila_caja["id_caja"]
         : 0;
 
     $stmt->close();
 
-    // Volver a cargar el resultado para mostrar las cajas
     $stmt = $conexion->prepare("
         SELECT id_caja, fecha_apertura, monto_inicial
         FROM cajas
@@ -449,18 +423,12 @@ if ($es_admin) {
     $resultado_cajas = $stmt->get_result();
 }
 
-// =====================================================
-// CARGAR CAJA SELECCIONADA
-// =====================================================
-
 $caja_actual = null;
 $resumen_actual = null;
 $efectivo_esperado_actual = 0;
 
 if ($id_caja_seleccionada > 0 && !$mensaje) {
-
     if ($es_admin) {
-
         $stmt = $conexion->prepare("
             SELECT
                 c.id_caja,
@@ -474,9 +442,7 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
         ");
 
         $stmt->bind_param("i", $id_caja_seleccionada);
-
     } else {
-
         $stmt = $conexion->prepare("
             SELECT id_caja, fecha_apertura, monto_inicial
             FROM cajas
@@ -497,7 +463,6 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
     $stmt->close();
 
     if ($caja_actual) {
-
         $resumen_actual = obtenerResumen(
             $conexion,
             $id_caja_seleccionada
@@ -513,23 +478,38 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
 
 <!DOCTYPE html>
 <html lang="es">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
     <title>Cierre de caja | Monster Dogs</title>
 
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
-          rel="stylesheet">
 
-    <link rel="stylesheet" href="../assets/css/style.css">
-    <link rel="stylesheet" href="../assets/css/cierre-caja.css">
+<link
+    href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
+    rel="stylesheet"
+>
+
+<!-- Bootstrap Icons: necesario para los íconos del sidebar -->
+<link
+    href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
+    rel="stylesheet"
+>
+
+<!-- Estilos del sistema -->
+<link rel="stylesheet" href="../assets/css/admin-dashboard.css">
+<link rel="stylesheet" href="../assets/css/cierre-caja.css">
+
 </head>
-
 <body>
 
-<main class="cierre-contenido">
+<?php
+$paginaActiva = "cierre";
+require_once "../includes/sidebar.php";
+?>
+
+<main class="main-content">
+<div class="cierre-contenido">
 
     <header class="encabezado-cierre">
         <div>
@@ -538,45 +518,72 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
                 Resumen de ventas, gastos y movimientos del turno.
             </p>
         </div>
-
-        <a href="<?php echo $es_admin ? '../admin/dashboard.php' : 'dashboard.php'; ?>"
-           class="btn btn-outline-secondary">
-            Volver al panel
-        </a>
     </header>
 
     <?php if ($mensaje): ?>
-
         <div class="alert alert-success">
             <h5><?php echo h($mensaje); ?></h5>
 
             <?php if ($resumen_cierre): ?>
-                <p class="mb-1">Caja cerrada: #<?php echo (int)$resumen_cierre["id_caja"]; ?></p>
-                <p class="mb-1">Efectivo esperado: <?php echo colones($resumen_cierre["efectivo_esperado"]); ?></p>
-                <p class="mb-1">Efectivo contado: <?php echo colones($resumen_cierre["efectivo_contado"]); ?></p>
-                <p class="mb-1">Diferencia: <?php echo colones($resumen_cierre["diferencia"]); ?></p>
-                <p class="mb-1">Fondo reservado: <?php echo colones($resumen_cierre["fondo_reservado"]); ?></p>
-                <p class="mb-1">Efectivo retirado: <?php echo colones($resumen_cierre["efectivo_retirado"]); ?></p>
-                <p class="mb-1">SINPE agregado al banco: <?php echo colones($resumen_cierre["sinpe"]); ?></p>
-                <p class="mb-0">Datáfono pendiente: <?php echo colones($resumen_cierre["datafono"]); ?></p>
+                <p class="mb-1">
+                    Caja cerrada:
+                    #<?php echo (int)$resumen_cierre["id_caja"]; ?>
+                </p>
+
+                <p class="mb-1">
+                    Efectivo esperado:
+                    <?php echo colones($resumen_cierre["efectivo_esperado"]); ?>
+                </p>
+
+                <p class="mb-1">
+                    Efectivo contado:
+                    <?php echo colones($resumen_cierre["efectivo_contado"]); ?>
+                </p>
+
+                <p class="mb-1">
+                    Diferencia:
+                    <?php echo colones($resumen_cierre["diferencia"]); ?>
+                </p>
+
+                <p class="mb-1">
+                    Fondo reservado:
+                    <?php echo colones($resumen_cierre["fondo_reservado"]); ?>
+                </p>
+
+                <p class="mb-1">
+                    Efectivo retirado:
+                    <?php echo colones($resumen_cierre["efectivo_retirado"]); ?>
+                </p>
+
+                <p class="mb-1">
+                    SINPE agregado al banco:
+                    <?php echo colones($resumen_cierre["sinpe"]); ?>
+                </p>
+
+                <p class="mb-0">
+                    Datáfono pendiente:
+                    <?php echo colones($resumen_cierre["datafono"]); ?>
+                </p>
             <?php endif; ?>
         </div>
-
     <?php endif; ?>
 
     <?php if ($error): ?>
-        <div class="alert alert-danger"><?php echo h($error); ?></div>
+        <div class="alert alert-danger">
+            <?php echo h($error); ?>
+        </div>
     <?php endif; ?>
 
     <?php if (!$mensaje): ?>
 
         <?php if ($es_admin): ?>
-
             <section class="panel-cierre">
                 <h5 class="titulo-seccion">Seleccionar caja abierta</h5>
 
                 <form method="GET">
-                    <label class="form-label">Caja que desea cerrar</label>
+                    <label class="form-label">
+                        Caja que desea cerrar
+                    </label>
 
                     <select name="id_caja"
                             class="form-select"
@@ -600,7 +607,6 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
                     </select>
                 </form>
             </section>
-
         <?php endif; ?>
 
         <?php if ($caja_actual && $resumen_actual): ?>
@@ -609,25 +615,30 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
                 <h5 class="titulo-seccion">Información de la caja</h5>
 
                 <div class="row g-3">
-
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Número de caja</small>
-                            <strong>#<?php echo (int)$caja_actual["id_caja"]; ?></strong>
+                            <strong>
+                                #<?php echo (int)$caja_actual["id_caja"]; ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Fecha de apertura</small>
-                            <strong><?php echo h($caja_actual["fecha_apertura"]); ?></strong>
+                            <strong>
+                                <?php echo h($caja_actual["fecha_apertura"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Fondo inicial</small>
-                            <strong><?php echo colones($caja_actual["monto_inicial"]); ?></strong>
+                            <strong>
+                                <?php echo colones($caja_actual["monto_inicial"]); ?>
+                            </strong>
                         </div>
                     </div>
 
@@ -635,11 +646,12 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
                         <div class="col-md-4">
                             <div class="dato-financiero">
                                 <small>Persona que abrió la caja</small>
-                                <strong><?php echo h($caja_actual["nombre_usuario"]); ?></strong>
+                                <strong>
+                                    <?php echo h($caja_actual["nombre_usuario"]); ?>
+                                </strong>
                             </div>
                         </div>
                     <?php endif; ?>
-
                 </div>
             </section>
 
@@ -647,35 +659,41 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
                 <h5 class="titulo-seccion">1. Resumen de efectivo</h5>
 
                 <div class="row g-3">
-
                     <div class="col-md-3">
                         <div class="dato-financiero">
                             <small>Fondo inicial</small>
-                            <strong><?php echo colones($caja_actual["monto_inicial"]); ?></strong>
+                            <strong>
+                                <?php echo colones($caja_actual["monto_inicial"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-3">
                         <div class="dato-financiero">
                             <small>Ventas en efectivo</small>
-                            <strong><?php echo colones($resumen_actual["ventas_efectivo"]); ?></strong>
+                            <strong>
+                                <?php echo colones($resumen_actual["ventas_efectivo"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-3">
                         <div class="dato-financiero">
                             <small>Gastos excepcionales de caja</small>
-                            <strong><?php echo colones($resumen_actual["gastos_efectivo"]); ?></strong>
+                            <strong>
+                                <?php echo colones($resumen_actual["gastos_efectivo"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-3">
                         <div class="dato-financiero">
                             <small>Efectivo esperado</small>
-                            <strong class="positivo"><?php echo colones($efectivo_esperado_actual); ?></strong>
+                            <strong class="positivo">
+                                <?php echo colones($efectivo_esperado_actual); ?>
+                            </strong>
                         </div>
                     </div>
-
                 </div>
 
                 <p class="text-muted mt-3 mb-0">
@@ -685,31 +703,37 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
             </section>
 
             <section class="panel-cierre">
-                <h5 class="titulo-seccion">2. Dinero recibido por SINPE Móvil</h5>
+                <h5 class="titulo-seccion">
+                    2. Dinero recibido por SINPE Móvil
+                </h5>
 
                 <div class="row g-3">
-
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Ventas por SINPE</small>
-                            <strong><?php echo colones($resumen_actual["ventas_sinpe"]); ?></strong>
+                            <strong>
+                                <?php echo colones($resumen_actual["ventas_sinpe"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Gastos SINPE registrados en esta caja</small>
-                            <strong><?php echo colones($resumen_actual["gastos_sinpe"]); ?></strong>
+                            <strong>
+                                <?php echo colones($resumen_actual["gastos_sinpe"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Ingreso que se suma al banco</small>
-                            <strong class="positivo"><?php echo colones($resumen_actual["neto_sinpe"]); ?></strong>
+                            <strong class="positivo">
+                                <?php echo colones($resumen_actual["neto_sinpe"]); ?>
+                            </strong>
                         </div>
                     </div>
-
                 </div>
 
                 <p class="text-muted mt-3 mb-0">
@@ -718,31 +742,37 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
             </section>
 
             <section class="panel-cierre">
-                <h5 class="titulo-seccion">3. Dinero recibido por datáfono</h5>
+                <h5 class="titulo-seccion">
+                    3. Dinero recibido por datáfono
+                </h5>
 
                 <div class="row g-3">
-
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Ventas por datáfono</small>
-                            <strong><?php echo colones($resumen_actual["ventas_datafono"]); ?></strong>
+                            <strong>
+                                <?php echo colones($resumen_actual["ventas_datafono"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Comisión del 3%</small>
-                            <strong><?php echo colones($resumen_actual["comision_datafono"]); ?></strong>
+                            <strong>
+                                <?php echo colones($resumen_actual["comision_datafono"]); ?>
+                            </strong>
                         </div>
                     </div>
 
                     <div class="col-md-4">
                         <div class="dato-financiero">
                             <small>Depósito neto esperado</small>
-                            <strong class="pendiente"><?php echo colones($resumen_actual["neto_datafono"]); ?></strong>
+                            <strong class="pendiente">
+                                <?php echo colones($resumen_actual["neto_datafono"]); ?>
+                            </strong>
                         </div>
                     </div>
-
                 </div>
 
                 <div class="alert alert-warning mt-3 mb-0">
@@ -752,19 +782,24 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
             </section>
 
             <section class="panel-cierre">
-                <h5 class="titulo-seccion">4. Otros movimientos bancarios</h5>
+                <h5 class="titulo-seccion">
+                    4. Otros movimientos bancarios
+                </h5>
 
                 <div class="dato-financiero">
                     <small>Gastos bancarios registrados en esta caja</small>
-                    <strong><?php echo colones($resumen_actual["gastos_bancarios"]); ?></strong>
+                    <strong>
+                        <?php echo colones($resumen_actual["gastos_bancarios"]); ?>
+                    </strong>
                 </div>
             </section>
 
             <section class="panel-cierre">
-                <h5 class="titulo-seccion">5. Registrar cierre físico de caja</h5>
+                <h5 class="titulo-seccion">
+                    5. Registrar cierre físico de caja
+                </h5>
 
                 <form method="POST">
-
                     <input type="hidden"
                            name="token"
                            value="<?php echo h($_SESSION["token_cierre"]); ?>">
@@ -808,7 +843,10 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
                             onclick="return confirm('¿Está seguro de cerrar esta caja? Esta acción no se puede deshacer.');">
                         Confirmar cierre de caja
                     </button>
-
+                        <a href="../admin/dashboard.php" class="btn btn-secondary">
+                       <i class="bi bi-arrow-left me-2"></i>
+                          Volver al panel
+                        </a>
                 </form>
             </section>
 
@@ -828,6 +866,7 @@ if ($id_caja_seleccionada > 0 && !$mensaje) {
 
     <?php endif; ?>
 
+</div>
 </main>
 
 </body>

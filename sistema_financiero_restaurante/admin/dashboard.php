@@ -40,76 +40,10 @@ $nombre = htmlspecialchars(
 
 <body>
 
-<!-- MENU LATERAL -->
-<aside class="sidebar">
-
-    <div class="brand">
-        <i class="bi bi-wallet2"></i>
-        <span class="brand-text">Monster Dogs</span>
-    </div>
-
-    <nav class="mt-3">
-
-        <a href="dashboard.php" class="active">
-            <i class="bi bi-grid"></i>
-            <span class="menu-text">Panel principal</span>
-        </a>
-
-        <a href="usuarios.php">
-            <i class="bi bi-people"></i>
-            <span class="menu-text">Usuarios</span>
-        </a>
-
-        <a href="../empleado/caja.php">
-            <i class="bi bi-cash-stack"></i>
-            <span class="menu-text">Caja operativa</span>
-        </a>
-
-        <a href="../empleado/cierre_caja.php">
-            <i class="bi bi-cash-coin"></i>
-            <span class="menu-text">Cierre de caja</span>
-        </a>
-
-        <a href="../empleado/ventas.php">
-            <i class="bi bi-cart"></i>
-            <span class="menu-text">Ventas</span>
-        </a>
-
-        <a href="../empleado/gastos.php">
-            <i class="bi bi-receipt"></i>
-            <span class="menu-text">Gastos</span>
-        </a>
-
-        <a href="saldos.php">
-            <i class="bi bi-wallet2"></i>
-            <span class="menu-text">Saldos financieros</span>
-        </a>
-
-        <a href="depositos.php">
-            <i class="bi bi-bank"></i>
-            <span class="menu-text">Depósitos datáfono</span>
-        </a>
-
-        <a href="historial.php">
-            <i class="bi bi-clock-history"></i>
-            <span class="menu-text">Historial financiero</span>
-        </a>
-
-        <a href="reportes.php">
-            <i class="bi bi-bar-chart"></i>
-            <span class="menu-text">Reportes</span>
-        </a>
-
-    </nav>
-
-    <div class="logout">
-        <a href="../auth/logout.php">
-            <i class="bi bi-box-arrow-left"></i>
-            <span class="menu-text">Cerrar sesión</span>
-        </a>
-    </div>
-
-</aside>
+<?php
+$paginaActiva = "dashboard";
+require_once "../includes/sidebar.php";
+?>
 
 
 <!-- CONTENIDO PRINCIPAL -->

@@ -1,4 +1,3 @@
-
 <?php
 session_start();
 
@@ -16,7 +15,11 @@ function colones($monto) {
     return "₡" . number_format((float)$monto, 2, ",", ".");
 }
 
+
+// =====================================================
 // CIERRES DE CAJA
+// =====================================================
+
 $cierres = $conexion->query("
     SELECT
         cc.*,
@@ -29,7 +32,11 @@ $cierres = $conexion->query("
     LIMIT 100
 ");
 
+
+// =====================================================
 // GASTOS
+// =====================================================
+
 $gastos = $conexion->query("
     SELECT
         g.*,
@@ -40,7 +47,11 @@ $gastos = $conexion->query("
     LIMIT 100
 ");
 
+
+// =====================================================
 // DEPÓSITOS DE DATÁFONO
+// =====================================================
+
 $depositos = $conexion->query("
     SELECT
         d.*,
@@ -53,7 +64,11 @@ $depositos = $conexion->query("
     LIMIT 100
 ");
 
+
+// =====================================================
 // AJUSTES MANUALES DE SALDOS
+// =====================================================
+
 $ajustes = $conexion->query("
     SELECT
         a.*,
@@ -63,12 +78,14 @@ $ajustes = $conexion->query("
     ORDER BY a.fecha_ajuste DESC
     LIMIT 100
 ");
+
 ?>
 
 <!DOCTYPE html>
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
@@ -80,28 +97,43 @@ $ajustes = $conexion->query("
     <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css"
           rel="stylesheet">
 
+    <link rel="stylesheet" href="../assets/css/admin-dashboard.css">
     <link rel="stylesheet" href="../assets/css/historial.css">
+
 </head>
 
 <body>
 
-<div class="contenido">
+<?php
+$paginaActiva = "historial";
+require_once "../includes/sidebar.php";
+?>
+
+<main class="main-content">
+
+    <!-- ENCABEZADO -->
 
     <div class="encabezado d-flex justify-content-between align-items-center flex-wrap gap-2">
+
         <div>
             <h2>Historial financiero</h2>
-            <p>Consulta los movimientos y operaciones de Monster Dogs.</p>
+
+            <p>
+                Consulta los movimientos y operaciones de Monster Dogs.
+            </p>
         </div>
 
-        <a href="dashboard.php" class="btn btn-outline-secondary">
-            Volver al panel
-        </a>
     </div>
 
+
     <!-- CIERRES DE CAJA -->
+
     <div class="panel">
 
-        <h5><i class="bi bi-cash-stack"></i> Historial de cierres de caja</h5>
+        <h5>
+            <i class="bi bi-cash-stack"></i>
+            Historial de cierres de caja
+        </h5>
 
         <div class="table-responsive">
 
@@ -125,37 +157,72 @@ $ajustes = $conexion->query("
                 <?php if ($cierres && $cierres->num_rows > 0): ?>
 
                     <?php while ($fila = $cierres->fetch_assoc()): ?>
+
                         <tr>
-                            <td>#<?php echo (int)$fila["id_caja"]; ?></td>
-                            <td><?php echo htmlspecialchars($fila["nombre_cajero"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["fecha_cierre"]); ?></td>
-                            <td><?php echo colones($fila["efectivo_esperado"]); ?></td>
-                            <td><?php echo colones($fila["efectivo_contado"]); ?></td>
-                            <td><?php echo colones($fila["diferencia"]); ?></td>
-                            <td><?php echo colones($fila["efectivo_retirado"]); ?></td>
-                            <td><?php echo colones($fila["fondo_reservado"]); ?></td>
+
+                            <td>
+                                #<?php echo (int)$fila["id_caja"]; ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["nombre_cajero"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["fecha_cierre"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["efectivo_esperado"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["efectivo_contado"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["diferencia"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["efectivo_retirado"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["fondo_reservado"]); ?>
+                            </td>
+
                         </tr>
+
                     <?php endwhile; ?>
 
                 <?php else: ?>
+
                     <tr>
                         <td colspan="8" class="text-center text-muted">
                             No hay cierres registrados.
                         </td>
                     </tr>
+
                 <?php endif; ?>
 
                 </tbody>
+
             </table>
 
         </div>
+
     </div>
 
 
     <!-- GASTOS -->
+
     <div class="panel">
 
-        <h5><i class="bi bi-receipt"></i> Historial de gastos</h5>
+        <h5>
+            <i class="bi bi-receipt"></i>
+            Historial de gastos
+        </h5>
 
         <div class="table-responsive">
 
@@ -178,38 +245,68 @@ $ajustes = $conexion->query("
                 <?php if ($gastos && $gastos->num_rows > 0): ?>
 
                     <?php while ($fila = $gastos->fetch_assoc()): ?>
+
                         <tr>
-                            <td><?php echo htmlspecialchars($fila["fecha_gasto"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["nombre_usuario"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["descripcion"]); ?></td>
-                            <td><?php echo (int)$fila["id_categoria"]; ?></td>
-                            <td><?php echo htmlspecialchars($fila["origen_dinero"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["medio_pago"]); ?></td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["fecha_gasto"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["nombre_usuario"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["descripcion"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo (int)$fila["id_categoria"]; ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["origen_dinero"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["medio_pago"]); ?>
+                            </td>
+
                             <td class="text-danger fw-bold">
                                 <?php echo colones($fila["monto"]); ?>
                             </td>
+
                         </tr>
+
                     <?php endwhile; ?>
 
                 <?php else: ?>
+
                     <tr>
                         <td colspan="7" class="text-center text-muted">
                             No hay gastos registrados.
                         </td>
                     </tr>
+
                 <?php endif; ?>
 
                 </tbody>
+
             </table>
 
         </div>
+
     </div>
 
 
     <!-- DEPÓSITOS -->
+
     <div class="panel">
 
-        <h5><i class="bi bi-bank"></i> Historial de depósitos de datáfono</h5>
+        <h5>
+            <i class="bi bi-bank"></i>
+            Historial de depósitos de datáfono
+        </h5>
 
         <div class="table-responsive">
 
@@ -235,47 +332,100 @@ $ajustes = $conexion->query("
                 <?php if ($depositos && $depositos->num_rows > 0): ?>
 
                     <?php while ($fila = $depositos->fetch_assoc()): ?>
+
                         <tr>
-                            <td>#<?php echo (int)$fila["id_deposito"]; ?></td>
-                            <td>#<?php echo (int)$fila["id_venta"]; ?></td>
-                            <td><?php echo htmlspecialchars($fila["nombre_usuario"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["fecha_registro"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["fecha_deposito"] ?? "Pendiente"); ?></td>
-                            <td><?php echo colones($fila["monto_bruto"]); ?></td>
-                            <td><?php echo colones($fila["comision"]); ?></td>
-                            <td><?php echo colones($fila["monto_neto"]); ?></td>
-                            <td><?php echo colones($fila["monto_recibido"]); ?></td>
+
                             <td>
-                                <?php if ($fila["estado"] === "Recibido"): ?>
-                                    <span class="badge bg-success">Recibido</span>
-                                <?php elseif ($fila["estado"] === "Parcial"): ?>
-                                    <span class="badge bg-warning text-dark">Parcial</span>
-                                <?php else: ?>
-                                    <span class="badge bg-secondary">Pendiente</span>
-                                <?php endif; ?>
+                                #<?php echo (int)$fila["id_deposito"]; ?>
                             </td>
+
+                            <td>
+                                #<?php echo (int)$fila["id_venta"]; ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["nombre_usuario"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["fecha_registro"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["fecha_deposito"] ?? "Pendiente"); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["monto_bruto"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["comision"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["monto_neto"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["monto_recibido"]); ?>
+                            </td>
+
+                            <td>
+
+                                <?php if ($fila["estado"] === "Recibido"): ?>
+
+                                    <span class="badge bg-success">
+                                        Recibido
+                                    </span>
+
+                                <?php elseif ($fila["estado"] === "Parcial"): ?>
+
+                                    <span class="badge bg-warning text-dark">
+                                        Parcial
+                                    </span>
+
+                                <?php else: ?>
+
+                                    <span class="badge bg-secondary">
+                                        Pendiente
+                                    </span>
+
+                                <?php endif; ?>
+
+                            </td>
+
                         </tr>
+
                     <?php endwhile; ?>
 
                 <?php else: ?>
+
                     <tr>
                         <td colspan="10" class="text-center text-muted">
                             No hay depósitos registrados.
                         </td>
                     </tr>
+
                 <?php endif; ?>
 
                 </tbody>
+
             </table>
 
         </div>
+
     </div>
 
 
-    <!-- AJUSTES -->
+    <!-- AJUSTES FINANCIEROS -->
+
     <div class="panel">
 
-        <h5><i class="bi bi-sliders"></i> Historial de ajustes financieros</h5>
+        <h5>
+            <i class="bi bi-sliders"></i>
+            Historial de ajustes financieros
+        </h5>
 
         <div class="table-responsive">
 
@@ -298,32 +448,71 @@ $ajustes = $conexion->query("
                 <?php if ($ajustes && $ajustes->num_rows > 0): ?>
 
                     <?php while ($fila = $ajustes->fetch_assoc()): ?>
+
                         <tr>
-                            <td><?php echo htmlspecialchars($fila["fecha_ajuste"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["nombre_usuario"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["tipo_saldo"]); ?></td>
-                            <td><?php echo colones($fila["saldo_anterior"]); ?></td>
-                            <td><?php echo colones($fila["saldo_nuevo"]); ?></td>
-                            <td><?php echo colones($fila["diferencia"]); ?></td>
-                            <td><?php echo htmlspecialchars($fila["justificacion"]); ?></td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["fecha_ajuste"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["nombre_usuario"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["tipo_saldo"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["saldo_anterior"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["saldo_nuevo"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo colones($fila["diferencia"]); ?>
+                            </td>
+
+                            <td>
+                                <?php echo htmlspecialchars($fila["justificacion"]); ?>
+                            </td>
+
                         </tr>
+
                     <?php endwhile; ?>
 
                 <?php else: ?>
+
                     <tr>
                         <td colspan="7" class="text-center text-muted">
                             No hay ajustes registrados.
                         </td>
                     </tr>
+
                 <?php endif; ?>
 
                 </tbody>
+
             </table>
 
         </div>
-    </div>
 
-</div>
+    </div>
+    <!-- BOTÓN VOLVER AL PANEL -->
+    <div class="mt-4 mb-3">
+
+        <a
+            href="dashboard.php"
+            class="btn btn-secondary"
+        >
+            <i class="bi bi-arrow-left me-2"></i>
+            Volver al panel
+        </a>
+
+    </div>
+</main>
 
 </body>
 </html>
