@@ -14,7 +14,7 @@ Aplicación web en PHP y MySQL para controlar las finanzas de un restaurante.
 PHP, MySQL, HTML, CSS y Bootstrap 5
 
 ## Instalación local (con XAMPP)
-1. Copie la carpeta interna `sistema_financiero_restaurante` en `htdocs`.
+1. Copie la carpeta del repositorio `sistema_financiero_restaurante` en `htdocs`.
 2. Inicie Apache y MySQL.
 3. En phpMyAdmin, cree la base de datos `monster_dogs`.
 4. Importe el archivo `monster_dogs.sql` en esa base.
